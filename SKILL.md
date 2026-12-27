@@ -74,18 +74,23 @@ hero-sms-mcp serve --port 3000
 
 ### Cloudflare Workers
 
-The `worker/` crate deploys the same Rust core as a stateless `/mcp` Worker (no legacy SSE, no stored Worker secret; callers send `X-HeroSMS-API-Key`):
+The `worker/` crate deploys the same Rust core as a stateless `/mcp` Worker (no legacy SSE, no stored Worker secret; callers send `X-HeroSMS-API-Key`). Because a public deployment accepts any caller-supplied HeroSMS key, place Cloudflare Access or rate limiting in front of it before publishing.
+
+Run these commands from a local checkout of the repository root (which contains `worker/` and `wrangler.toml`; `cargo install --git` only installs the native binary):
 
 ```bash
+git clone https://github.com/hongkongkiwi/hero-sms-mcp
+cd hero-sms-mcp
 rustup target add wasm32-unknown-unknown
 cargo install worker-build --version 0.8.7 --locked
 worker-build --release worker
-wrangler dev
+npx wrangler dev     # local development session
+npx wrangler deploy  # publish to Cloudflare Workers
 ```
 
 ## Cautions
 
-- **Real money / no dry-run**: Calls go directly to `hero-sms.com`. Mutating operations spend real account balance; there is no simulation mode or automatic retry.
+- **Real money / no dry-run**: Calls go directly to `hero-sms.com`. Mutating operations change account state and may spend real account balance; there is no simulation mode or automatic retry.
 - **Explicit confirmation**: CLI mutations require `--yes`. In MCP mode, confirm with the user before invoking any mutating tool.
 - **Dropped connections**: If a request or legacy SSE stream drops during a purchase/mutation, check activation history or account state before retrying.
 - **Sensitive output**: Responses may contain phone numbers and OTP codes; avoid logging tool outputs or `X-HeroSMS-API-Key` headers.
