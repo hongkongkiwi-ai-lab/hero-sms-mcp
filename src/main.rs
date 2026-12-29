@@ -17,7 +17,13 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// List available operations (alias for `tools`).
     List,
+    /// List available MCP tools/operations (pass --json for full schemas).
+    Tools {
+        #[arg(long)]
+        json: bool,
+    },
     Describe {
         operation: String,
     },
@@ -53,6 +59,35 @@ async fn run() -> Result<(), &'static str> {
                     op.name,
                     if op.mutating { " (mutating)" } else { "" }
                 );
+            }
+        }
+        Command::Tools { json: as_json } => {
+            if as_json {
+                let list: Vec<_> = catalog::operations()
+                    .iter()
+                    .map(|op| {
+                        json!({
+                            "name": op.name,
+                            "operationId": op.operation_id,
+                            "method": op.method,
+                            "path": op.path,
+                            "mutating": op.mutating,
+                            "inputSchema": op.input_schema
+                        })
+                    })
+                    .collect();
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&list).unwrap_or_else(|_| "[]".into())
+                );
+            } else {
+                for op in catalog::operations() {
+                    println!(
+                        "{}{}",
+                        op.name,
+                        if op.mutating { " (mutating)" } else { "" }
+                    );
+                }
             }
         }
         Command::Describe { operation } => {
